@@ -38,7 +38,7 @@ export function Composer({ textareaRef, isThinking }: ComposerProps) {
         paddingBottom={1}
         minHeight={3}
       >
-        <LeftAccent color={theme.mauve} />
+        <LeftAccent color={theme.userAccent} />
 
         <box width={1}>
           <text> </text>
@@ -53,7 +53,7 @@ export function Composer({ textareaRef, isThinking }: ComposerProps) {
             }
             textColor={theme.text}
             focusedTextColor={theme.text}
-            cursorColor={theme.mauve}
+            cursorColor={theme.userAccent}
             backgroundColor={theme.mantle}
             focusedBackgroundColor={theme.mantle}
             wrapMode="word"

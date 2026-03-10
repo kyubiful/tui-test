@@ -27,7 +27,7 @@ export function MessageBubble({ role, content }: MessageBubbleProps) {
         paddingTop={1}
         paddingBottom={1}
       >
-        <LeftAccent color={theme.red} />
+        <LeftAccent color={theme.userAccent} />
 
         <box width={1}>
           <text> </text>

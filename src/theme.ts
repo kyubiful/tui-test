@@ -35,11 +35,14 @@ export const theme = {
   yellow: "#f9e2af",    // amarillo (activo / advertencia)
   peach: "#fab387",     // melocotón
   maroon: "#eba0ac",    // granate
-  red: "#f38ba8",       // rojo (error / user accent)
-  mauve: "#cba6f7",     // malva (acento especial)
+  red: "#f38ba8",       // rojo
+  mauve: "#cba6f7",     // malva
   pink: "#f5c2e7",      // rosa
   flamingo: "#f2cdcd",  // flamingo
   rosewater: "#f5e0dc", // rosa agua
+
+  // ── Semantic tokens ──────────────────────────────────────────────────────────
+  userAccent: "#cba6f7", // acento del usuario: bubble + composer (mauve)
 } as const;
 
 export type Theme = typeof theme;
