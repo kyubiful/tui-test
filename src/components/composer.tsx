@@ -1,11 +1,11 @@
-import type { TextareaRenderable } from "@opentui/core";
-import { useEffect } from "react";
-import { theme } from "../theme";
-import { LeftAccent } from "./left-accent";
+import type { TextareaRenderable } from '@opentui/core'
+import { useEffect } from 'react'
+import { theme } from '../theme'
+import { LeftAccent } from './left-accent'
 
 interface ComposerProps {
-  textareaRef: React.RefObject<TextareaRenderable | null>;
-  isThinking: boolean;
+  textareaRef: React.RefObject<TextareaRenderable | null>
+  isThinking: boolean
 }
 
 /**
@@ -17,9 +17,9 @@ interface ComposerProps {
 export function Composer({ textareaRef, isThinking }: ComposerProps) {
   useEffect(() => {
     if (!isThinking) {
-      textareaRef.current?.focus?.();
+      textareaRef.current?.focus?.()
     }
-  }, [isThinking, textareaRef]);
+  }, [isThinking, textareaRef])
 
   return (
     <box
@@ -49,7 +49,7 @@ export function Composer({ textareaRef, isThinking }: ComposerProps) {
             ref={textareaRef}
             focused={!isThinking}
             placeholder={
-              isThinking ? "Esperando respuesta..." : "Escribe aquí..."
+              isThinking ? 'Esperando respuesta...' : 'Escribe aquí...'
             }
             textColor={theme.text}
             focusedTextColor={theme.text}
@@ -62,5 +62,5 @@ export function Composer({ textareaRef, isThinking }: ComposerProps) {
         </box>
       </box>
     </box>
-  );
+  )
 }

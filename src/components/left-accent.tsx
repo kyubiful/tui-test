@@ -1,4 +1,4 @@
-import { theme } from "../theme";
+import { theme } from '../theme'
 
 /**
  * LeftAccent
@@ -11,11 +11,5 @@ import { theme } from "../theme";
  * líneas tenga el contenido.
  */
 export function LeftAccent({ color = theme.mauve }: { color?: string }) {
-  return (
-    <box
-      width={1}
-      alignSelf="stretch"
-      backgroundColor={color}
-    />
-  );
+  return <box width={1} alignSelf="stretch" backgroundColor={color} />
 }

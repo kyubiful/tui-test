@@ -1,121 +1,195 @@
-import type { TextareaRenderable } from "@opentui/core";
-import { useKeyboard } from "@opentui/react";
-import { useRef, useState } from "react";
-import { theme } from "../theme";
-import { Composer } from "../components/composer";
-import { MessageBubble } from "../components/message-bubble";
-import { StatusBar } from "../components/status-bar";
+import type { TextareaRenderable } from '@opentui/core'
+import { useKeyboard, useRenderer } from '@opentui/react'
+import { useRef, useState } from 'react'
+import { Composer } from '../components/composer'
+import { MessageBubble } from '../components/message-bubble'
+import { StatusBar } from '../components/status-bar'
+import { askChainStream } from '../rag/chain'
+import { theme } from '../theme'
+
+type MessageRole = 'user' | 'assistant'
 
 type Message = {
-  role: "user" | "assistant";
-  content: string;
-};
+  id: number
+  role: MessageRole
+  content: string
+  sources?: SourceRef[]
+}
+
+let _nextMsgId = 0
+const nextMsgId = () => ++_nextMsgId
 
 const INITIAL_MESSAGES: Message[] = [
   {
-    role: "assistant",
-    content: "Hola! Estoy listo para ayudarte. Escribe tu consulta abajo.",
-  },
-];
+    id: nextMsgId(),
+    role: 'assistant',
+    content: 'Hola! Pregúntame cualquier cosa y la buscaré en la documentación.'
+  }
+]
+
+/** Interfaz mínima para métodos opcionales del textarea que no están en el tipo público */
+interface TextareaInternals {
+  setContent?: (text: string) => void
+  setText?: (text: string) => void
+  plainText?: string
+  cursorOffset?: number
+  requestRender?: () => void
+}
 
 function clearTextarea(textarea: TextareaRenderable) {
-  if (typeof (textarea as any).setContent === "function") {
-    (textarea as any).setContent("");
-  } else if (typeof (textarea as any).setText === "function") {
-    (textarea as any).setText("");
+  const internals = textarea as TextareaRenderable & TextareaInternals
+
+  if (typeof internals.setContent === 'function') {
+    internals.setContent('')
+  } else if (typeof internals.setText === 'function') {
+    internals.setText('')
   } else {
     try {
-      (textarea as any).plainText = "";
+      internals.plainText = ''
     } catch {
       // noop
     }
   }
 
   try {
-    if ("cursorOffset" in textarea) {
-      (textarea as any).cursorOffset = 0;
+    if ('cursorOffset' in internals) {
+      internals.cursorOffset = 0
     }
   } catch {
     // noop
   }
 
-  if (typeof (textarea as any).requestRender === "function") {
-    (textarea as any).requestRender();
+  if (typeof internals.requestRender === 'function') {
+    internals.requestRender()
   }
 
-  textarea.focus?.();
+  textarea.focus?.()
 }
 
 export function ChatScreen({ onExit }: { onExit: () => void }) {
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
-  const [isThinking, setIsThinking] = useState(false);
+  const renderer = useRenderer()
+  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
+  const [isThinking, setIsThinking] = useState(false)
+  const [copiedFeedback, setCopiedFeedback] = useState(false)
 
-  const textareaRef = useRef<TextareaRenderable | null>(null);
+  const textareaRef = useRef<TextareaRenderable | null>(null)
 
   const submit = () => {
-    if (isThinking) return;
+    if (isThinking) return
 
-    const value = (textareaRef.current?.plainText ?? "")
-      .replace(/\r\n/g, "\n")
-      .replace(/\n+$/, "")
-      .trim();
+    const value = (textareaRef.current?.plainText ?? '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\n+$/, '')
+      .trim()
 
-    if (!value) return;
+    if (!value) return
 
-    if (value.toLowerCase() === "exit") {
-      onExit();
-      return;
+    if (value.toLowerCase() === 'exit') {
+      onExit()
+      return
     }
 
     // Limpiamos en el siguiente tick para que el textarea haya procesado
     // el \n del Enter antes de que lo borremos.
     setTimeout(() => {
-      const textarea = textareaRef.current;
-      if (textarea) clearTextarea(textarea);
-    }, 0);
+      const textarea = textareaRef.current
+      if (textarea) clearTextarea(textarea)
+    }, 0)
 
-    setMessages((prev) => [...prev, { role: "user", content: value }]);
-    setIsThinking(true);
+    setMessages((prev) => [
+      ...prev,
+      { id: nextMsgId(), role: 'user', content: value }
+    ])
+    setIsThinking(true)
 
-    setTimeout(() => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: `Respuesta dummy a "${value}". Aquí iría la respuesta del modelo.`,
-        },
-      ]);
-      setIsThinking(false);
-      textareaRef.current?.focus?.();
-    }, 1000);
-  };
+    // Añadir mensaje assistant vacío — se irá llenando token a token
+    setMessages((prev) => [
+      ...prev,
+      { id: nextMsgId(), role: 'assistant', content: '' }
+    ])
+
+    askChainStream(value, (token) => {
+      setMessages((prev) => {
+        const next = [...prev]
+        const last = next[next.length - 1]
+        if (last?.role === 'assistant') {
+          next[next.length - 1] = { ...last, content: last.content + token }
+        }
+        return next
+      })
+    })
+      .then(({ sources }) => {
+        if (sources.length > 0) {
+          setMessages((prev) => {
+            const next = [...prev]
+            const last = next[next.length - 1]
+            if (last?.role === 'assistant') {
+              next[next.length - 1] = { ...last, sources }
+            }
+            return next
+          })
+        }
+      })
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : 'Error desconocido'
+        setMessages((prev) => {
+          const next = [...prev]
+          const last = next[next.length - 1]
+          // Si el mensaje assistant ya tiene contenido parcial, añadir el error al final
+          // Si está vacío (falló antes de emitir tokens), reemplazarlo
+          if (last?.role === 'assistant') {
+            next[next.length - 1] = {
+              ...last,
+              content: last.content
+                ? `${last.content}\n\n⚠️ Error: ${msg}`
+                : `⚠️  Error al consultar el RAG: ${msg}\n\nVerifica que Ollama y ChromaDB estén corriendo.`
+            }
+          }
+          return next
+        })
+      })
+      .finally(() => {
+        setIsThinking(false)
+        textareaRef.current?.focus?.()
+      })
+  }
 
   useKeyboard((key) => {
-    if (key.ctrl && key.name === "c") {
-      process.exit(0);
-      return;
+    if (key.ctrl && key.name === 'c') {
+      if (renderer.hasSelection) {
+        const text = renderer.getSelection()?.getSelectedText() ?? ''
+        // ClipboardTarget.Clipboard = 0 (default)
+        renderer.copyToClipboardOSC52(text)
+        renderer.clearSelection()
+        setCopiedFeedback(true)
+        setTimeout(() => setCopiedFeedback(false), 1500)
+      } else {
+        process.exit(0)
+      }
+      return
     }
 
-    if (!isThinking && key.name === "escape") {
-      onExit();
-      return;
+    if (!isThinking && key.name === 'escape') {
+      onExit()
+      return
     }
 
-    if (!isThinking && (key.name === "return" || key.name === "enter")) {
-      submit();
+    if (!isThinking && (key.name === 'return' || key.name === 'enter')) {
+      submit()
     }
-  });
+  })
 
   return (
     <box flexGrow={1} flexDirection="column" backgroundColor={theme.base}>
       {/* Mensajes */}
       <scrollbox flexGrow={1} stickyScroll stickyStart="bottom">
         <box flexDirection="column" paddingLeft={1} paddingRight={1}>
-          {messages.map((message, index) => (
+          {messages.map((message) => (
             <MessageBubble
-              key={`${message.role}-${index}`}
+              key={message.id}
               role={message.role}
               content={message.content}
+              sources={message.sources}
             />
           ))}
 
@@ -126,7 +200,7 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
               paddingRight={1}
               paddingTop={1}
             >
-              <text fg={theme.overlay1}>Pensando...</text>
+              <text fg={theme.overlay1}>Consultando documentación...</text>
             </box>
           )}
         </box>
@@ -136,7 +210,13 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
       <Composer textareaRef={textareaRef} isThinking={isThinking} />
 
       {/* Hints */}
-      <StatusBar hint="Enter enviar  Esc volver al menú  Ctrl+C salir" />
+      <StatusBar
+        hint={
+          copiedFeedback
+            ? '✓ Copiado al portapapeles'
+            : 'Arrastra para seleccionar  Ctrl+C copiar/salir  Enter enviar  Esc volver al menú'
+        }
+      />
     </box>
-  );
+  )
 }

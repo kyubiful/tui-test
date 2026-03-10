@@ -1,11 +1,23 @@
-import { theme } from "../theme";
-import { LeftAccent } from "./left-accent";
+import { theme } from '../theme'
+import { LeftAccent } from './left-accent'
 
-type MessageRole = "user" | "assistant";
+const MESSAGE_ROLE = {
+  USER: 'user',
+  ASSISTANT: 'assistant'
+} as const
+
+type MessageRole = (typeof MESSAGE_ROLE)[keyof typeof MESSAGE_ROLE]
 
 interface MessageBubbleProps {
-  role: MessageRole;
-  content: string;
+  role: MessageRole
+  content: string
+  sources?: SourceRef[]
+}
+
+function formatSource(ref: SourceRef): string {
+  if (ref.page != null) return `${ref.source} (pág. ${ref.page})`
+  if (ref.lineStart != null) return `${ref.source}:${ref.lineStart}`
+  return ref.source
 }
 
 /**
@@ -13,10 +25,10 @@ interface MessageBubbleProps {
  *
  * Renderiza un mensaje del chat con el estilo correcto según el rol.
  * - "user":      fondo mantle, acento rojo (Catppuccin Red)
- * - "assistant": sin fondo especial, texto normal
+ * - "assistant": sin fondo especial, texto normal + fuentes opcionales debajo
  */
-export function MessageBubble({ role, content }: MessageBubbleProps) {
-  if (role === "user") {
+export function MessageBubble({ role, content, sources }: MessageBubbleProps) {
+  if (role === 'user') {
     return (
       <box
         flexDirection="row"
@@ -37,17 +49,23 @@ export function MessageBubble({ role, content }: MessageBubbleProps) {
           <text fg={theme.text}>{content}</text>
         </box>
       </box>
-    );
+    )
   }
 
   return (
-    <box
-      flexDirection="column"
-      paddingLeft={1}
-      paddingRight={1}
-      paddingTop={1}
-    >
+    <box flexDirection="column" paddingLeft={1} paddingRight={1} paddingTop={1}>
       <text fg={theme.subtext1}>{content}</text>
+      {sources != null && sources.length > 0 && (
+        <box flexDirection="column" marginTop={1}>
+          <text fg={theme.overlay1}>📄 Fuentes:</text>
+          {sources.map((ref) => (
+            <text key={formatSource(ref)} fg={theme.overlay0}>
+              {'  '}
+              {formatSource(ref)}
+            </text>
+          ))}
+        </box>
+      )}
     </box>
-  );
+  )
 }

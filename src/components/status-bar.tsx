@@ -1,7 +1,7 @@
-import { theme } from "../theme";
+import { theme } from '../theme'
 
 interface StatusBarProps {
-  hint?: string;
+  hint?: string
 }
 
 /**
@@ -18,7 +18,9 @@ export function StatusBar({ hint }: StatusBarProps) {
       paddingBottom={0}
       backgroundColor={theme.surface0}
     >
-      <text fg={theme.overlay1}>{hint ?? "↑↓ navegar  Enter seleccionar  q salir"}</text>
+      <text fg={theme.overlay1}>
+        {hint ?? '↑↓ navegar  Enter seleccionar  q salir'}
+      </text>
     </box>
-  );
+  )
 }

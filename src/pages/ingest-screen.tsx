@@ -1,61 +1,111 @@
-import { useState, useEffect } from "react";
-import { theme } from "../theme";
-import { StatusBar } from "../components/status-bar";
+import { useKeyboard } from '@opentui/react'
+import { useEffect, useRef, useState } from 'react'
+import { StatusBar } from '../components/status-bar'
+import { type IngestStep, runIngest } from '../rag/ingest'
+import { theme } from '../theme'
 
-const STEPS = [
-  "Leyendo documentos",
-  "Dividiendo en chunks",
-  "Generando embeddings",
-  "Guardando en ChromaDB",
-  "Finalizando",
-] as const;
+// Mapeamos IngestStep → índice de paso en la lista visual
+const STEP_ORDER: IngestStep[] = [
+  'reading',
+  'splitting',
+  'embedding',
+  'saving',
+  'done'
+]
 
-const DOTS_FRAMES = ["   ", ".  ", ".. ", "..."] as const;
+const STEP_LABELS: Record<IngestStep, string> = {
+  reading: 'Leyendo documentos',
+  splitting: 'Dividiendo en chunks',
+  embedding: 'Generando embeddings',
+  saving: 'Guardando en ChromaDB',
+  done: 'Finalizando'
+}
+
+const DOTS_FRAMES = ['   ', '.  ', '.. ', '...'] as const
 
 function StepIcon({ done, active }: { done: boolean; active: boolean }) {
-  if (done) return <text fg={theme.green}>✓</text>;
-  if (active) return <text fg={theme.yellow}>›</text>;
-  return <text fg={theme.overlay0}>·</text>;
+  if (done) return <text fg={theme.green}>✓</text>
+  if (active) return <text fg={theme.yellow}>›</text>
+  return <text fg={theme.overlay0}>·</text>
 }
 
 export function IngestScreen({ onDone }: { onDone: () => void }) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [dots, setDots] = useState<string>("   ");
+  const [currentStep, setCurrentStep] = useState<IngestStep>('reading')
+  const [dots, setDots] = useState<string>('   ')
+  const [error, setError] = useState<string | null>(null)
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
 
+  // Permitir salir con Escape cuando hay error
+  useKeyboard((key) => {
+    if (error && (key.name === 'escape' || key.name === 'q')) {
+      onDoneRef.current()
+    }
+    if (key.ctrl && key.name === 'c') {
+      process.exit(0)
+    }
+  })
+
+  // Animación de puntos suspensivos
   useEffect(() => {
-    let dotIndex = 0;
+    let dotIndex = 0
+    const timer = setInterval(() => {
+      dotIndex = (dotIndex + 1) % DOTS_FRAMES.length
+      const frame = DOTS_FRAMES[dotIndex]
+      if (frame !== undefined) setDots(frame)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [])
 
-    const dotsTimer = setInterval(() => {
-      dotIndex = (dotIndex + 1) % DOTS_FRAMES.length;
-      setDots(DOTS_FRAMES[dotIndex] as string);
-    }, 250);
+  // Pipeline de ingesta real
+  useEffect(() => {
+    let cancelled = false
 
-    const stepTimer = setInterval(() => {
-      setCurrentStep((prev) => {
-        if (prev >= STEPS.length - 1) return prev;
-        return prev + 1;
-      });
-      setDots("   ");
-      dotIndex = 0;
-    }, 1200);
-
-    const doneTimer = setTimeout(() => {
-      onDone();
-    }, STEPS.length * 1200 + 700);
+    runIngest((step) => {
+      if (cancelled) return
+      setCurrentStep(step)
+      setDots('   ')
+    })
+      .then(() => {
+        if (!cancelled) {
+          // Pequeña pausa para que el usuario vea el paso "done"
+          setTimeout(() => onDoneRef.current(), 800)
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : String(err))
+        }
+      })
 
     return () => {
-      clearInterval(dotsTimer);
-      clearInterval(stepTimer);
-      clearTimeout(doneTimer);
-    };
-  }, [onDone]);
+      cancelled = true
+    }
+  }, [])
+
+  const currentIndex = STEP_ORDER.indexOf(currentStep)
+
+  if (error) {
+    return (
+      <box flexDirection="column" flexGrow={1} backgroundColor={theme.base}>
+        <box
+          flexGrow={1}
+          flexDirection="column"
+          alignItems="center"
+          justifyContent="center"
+        >
+          <text fg={theme.red}>Error durante la ingesta</text>
+          <box paddingTop={1}>
+            <text fg={theme.overlay1}>{error}</text>
+          </box>
+        </box>
+        <StatusBar hint="Verifica que Ollama y ChromaDB estén corriendo · Esc para volver" />
+      </box>
+    )
+  }
 
   return (
-    <box
-      flexDirection="column"
-      flexGrow={1}
-      backgroundColor={theme.base}
-    >
+    <box flexDirection="column" flexGrow={1} backgroundColor={theme.base}>
       {/* Contenido central */}
       <box
         flexDirection="column"
@@ -73,7 +123,7 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
           alignItems="center"
           justifyContent="center"
         >
-          <text fg={theme.text}>{STEPS[currentStep]}</text>
+          <text fg={theme.text}>{STEP_LABELS[currentStep]}</text>
           <box width={3}>
             <text fg={theme.overlay1}>{dots}</text>
           </box>
@@ -81,18 +131,22 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
 
         {/* Lista de pasos */}
         <box flexDirection="column" paddingTop={2}>
-          {STEPS.map((step, index) => {
-            const done = index < currentStep;
-            const active = index === currentStep;
-
+          {STEP_ORDER.map((step, index) => {
+            const done = index < currentIndex
+            const active = index === currentIndex
             return (
               <box key={step} flexDirection="row" paddingBottom={0}>
                 <StepIcon done={done} active={active} />
-                <text fg={done ? theme.green : active ? theme.yellow : theme.overlay0}>
-                  {" "}{step}
+                <text
+                  fg={
+                    done ? theme.green : active ? theme.yellow : theme.overlay0
+                  }
+                >
+                  {' '}
+                  {STEP_LABELS[step]}
                 </text>
               </box>
-            );
+            )
           })}
         </box>
       </box>
@@ -100,5 +154,5 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
       {/* Status bar */}
       <StatusBar hint="Procesando... por favor espera" />
     </box>
-  );
+  )
 }
