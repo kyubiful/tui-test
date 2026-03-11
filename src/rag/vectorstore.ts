@@ -1,4 +1,4 @@
-import { type Collection, type EmbeddingFunction } from 'chromadb'
+import type { Collection, EmbeddingFunction } from 'chromadb'
 import { chromaClient } from './chroma-client'
 import { RAG_CONFIG } from './config'
 import { embedText } from './embeddings'

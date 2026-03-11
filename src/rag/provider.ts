@@ -13,7 +13,7 @@ const ollamaOpenAI = createOpenAI({
 })
 
 /** Pre-resolved embedding model instance (usa /v1/embeddings) */
-export const embeddingModel = ollamaOpenAI.textEmbeddingModel(
+export const embeddingModel = ollamaOpenAI.embeddingModel(
   RAG_CONFIG.ollama.embeddingModel
 )
 
