@@ -1,7 +1,13 @@
 import { spawn } from 'bun'
-import { RAG_CONFIG } from '../rag/config'
+import { RAG_CONFIG } from '@/rag/config'
 
-export type ChromaStatus = 'running' | 'stopped' | 'starting'
+export const CHROMA_STATUS = {
+  RUNNING: 'running',
+  STOPPED: 'stopped',
+  STARTING: 'starting'
+} as const
+
+export type ChromaStatus = (typeof CHROMA_STATUS)[keyof typeof CHROMA_STATUS]
 
 /**
  * Checks ChromaDB reachability via its heartbeat endpoint.

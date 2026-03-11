@@ -62,7 +62,9 @@ export async function addChunks(params: AddChunksParams): Promise<void> {
     ids: params.ids,
     documents: params.documents,
     embeddings: params.embeddings,
-    metadatas: params.metadatas as Record<string, string | number | boolean>[]
+    metadatas: params.metadatas.map((m) =>
+      Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined))
+    ) as Record<string, string | number | boolean>[]
   })
 }
 

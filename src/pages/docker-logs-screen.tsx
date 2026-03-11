@@ -1,8 +1,8 @@
 import { useKeyboard } from '@opentui/react'
 import { useEffect, useRef, useState } from 'react'
-import { StatusBar } from '../components/status-bar'
-import { type DockerLog, streamDockerLogs } from '../services/docker'
-import { theme } from '../theme'
+import { StatusBar } from '@/components/status-bar'
+import { type DockerLog, streamDockerLogs } from '@/services/docker'
+import { theme } from '@/theme'
 
 const MAX_LINES = 200
 

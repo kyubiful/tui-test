@@ -1,14 +1,12 @@
 import type { TextareaRenderable } from '@opentui/core'
 import { useKeyboard } from '@opentui/react'
 import { useRef, useState } from 'react'
-import { Composer } from '../components/composer'
-import { MessageBubble } from '../components/message-bubble'
-import { StatusBar } from '../components/status-bar'
-import { ThinkingIndicator } from '../components/thinking-indicator'
-import { askStream, type SourceRef } from '../rag/query'
-import { theme } from '../theme'
-
-type MessageRole = 'user' | 'assistant'
+import { Composer } from '@/components/composer'
+import { MessageBubble, type MessageRole } from '@/components/message-bubble'
+import { StatusBar } from '@/components/status-bar'
+import { ThinkingIndicator } from '@/components/thinking-indicator'
+import { askStream, type SourceRef } from '@/rag/query'
+import { theme } from '@/theme'
 
 type Message = {
   id: number
@@ -117,7 +115,10 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
           const last = next[next.length - 1]
           // Si aún no hay mensaje assistant (primer token), crearlo
           if (last?.role !== 'assistant') {
-            return [...next, { id: nextMsgId(), role: 'assistant' as const, content: textPart }]
+            return [
+              ...next,
+              { id: nextMsgId(), role: 'assistant', content: textPart }
+            ]
           }
           next[next.length - 1] = { ...last, content: last.content + textPart }
           return next
@@ -155,7 +156,10 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
             return next
           }
           // Si nunca llegó un token, crear el mensaje de error
-          return [...next, { id: nextMsgId(), role: 'assistant' as const, content: errorContent }]
+          return [
+            ...next,
+            { id: nextMsgId(), role: 'assistant', content: errorContent }
+          ]
         })
       })
       .finally(() => {

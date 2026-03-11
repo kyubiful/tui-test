@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ChatScreen } from './pages/chat-screen'
-import { DockerLogsScreen } from './pages/docker-logs-screen'
-import { HomeScreen } from './pages/home-screen'
-import { IngestScreen } from './pages/ingest-screen'
+import { ChatScreen } from '@/pages/chat-screen'
+import { DockerLogsScreen } from '@/pages/docker-logs-screen'
+import { HomeScreen } from '@/pages/home-screen'
+import { IngestScreen } from '@/pages/ingest-screen'
 
 const SCREEN = {
   HOME: 'home',
@@ -21,8 +21,7 @@ export function Router() {
 
   if (screen === SCREEN.INGEST) return <IngestScreen onDone={goHome} />
   if (screen === SCREEN.CHAT) return <ChatScreen onExit={goHome} />
-  if (screen === SCREEN.DOCKER_LOGS)
-    return <DockerLogsScreen onExit={goHome} />
+  if (screen === SCREEN.DOCKER_LOGS) return <DockerLogsScreen onExit={goHome} />
 
   return (
     <HomeScreen

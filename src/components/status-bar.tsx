@@ -1,4 +1,4 @@
-import { theme } from '../theme'
+import { theme } from '@/theme'
 
 interface StatusBarProps {
   hint?: string
@@ -18,9 +18,7 @@ export function StatusBar({ hint }: StatusBarProps) {
       paddingBottom={1}
       backgroundColor={theme.base}
     >
-      <text fg={theme.overlay1}>
-        {hint}
-      </text>
+      <text fg={theme.overlay1}>{hint}</text>
     </box>
   )
 }

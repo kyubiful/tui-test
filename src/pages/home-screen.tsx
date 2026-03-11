@@ -1,20 +1,20 @@
 import { useKeyboard } from '@opentui/react'
 import { useEffect, useRef, useState } from 'react'
-import { StatusBar } from '../components/status-bar'
-import type { Screen } from '../router'
+import { StatusBar } from '@/components/status-bar'
+import type { Screen } from '@/router'
 import {
   type ChromaStatus,
   checkChromaStatus,
   startDockerCompose,
   stopDockerCompose
-} from '../services/docker'
-import { theme } from '../theme'
+} from '@/services/docker'
+import { theme } from '@/theme'
 
 const NAVIGATE_SCREEN = {
-  INGEST: 'ingest' as const,
-  CHAT: 'chat' as const,
-  DOCKER_LOGS: 'docker-logs' as const
-}
+  INGEST: 'ingest',
+  CHAT: 'chat',
+  DOCKER_LOGS: 'docker-logs'
+} as const
 
 const MENU_ITEMS = [
   {
@@ -110,12 +110,12 @@ function Menu({ selected, chromaStatus, chromaLog }: MenuProps) {
                 </text>
 
                 {/* ChromaDB status dot */}
-                {menuItem.isChroma && (
+                {menuItem.isChroma ? (
                   <text fg={CHROMA_COLOR[chromaStatus]}>
                     {'  '}
                     {CHROMA_ICON[chromaStatus]}
                   </text>
-                )}
+                ) : null}
               </box>
             )
           })}
@@ -150,9 +150,11 @@ interface HomeScreenProps {
   onNavigate: (screen: Screen) => void
 }
 
-export function HomeScreen({ selectedIndex, onSelectedChange, onNavigate }: HomeScreenProps) {
-  const selected = selectedIndex
-  const setSelected = onSelectedChange
+export function HomeScreen({
+  selectedIndex,
+  onSelectedChange,
+  onNavigate
+}: HomeScreenProps) {
   const [chromaStatus, setChromaStatus] = useState<ChromaStatus>('stopped')
   const [chromaLog, setChromaLog] = useState('')
   const chromaActionRef = useRef<Promise<void> | null>(null)
@@ -236,7 +238,9 @@ export function HomeScreen({ selectedIndex, onSelectedChange, onNavigate }: Home
       key.name === 'h' ||
       key.name === 'k'
     ) {
-      setSelected(selected === 0 ? MENU_ITEMS.length - 1 : selected - 1)
+      onSelectedChange(
+        selectedIndex === 0 ? MENU_ITEMS.length - 1 : selectedIndex - 1
+      )
     }
 
     if (
@@ -246,11 +250,13 @@ export function HomeScreen({ selectedIndex, onSelectedChange, onNavigate }: Home
       key.name === 'j' ||
       key.name === 'l'
     ) {
-      setSelected(selected === MENU_ITEMS.length - 1 ? 0 : selected + 1)
+      onSelectedChange(
+        selectedIndex === MENU_ITEMS.length - 1 ? 0 : selectedIndex + 1
+      )
     }
 
     if (key.name === 'return' || key.name === 'enter') {
-      const item = MENU_ITEMS[selected]
+      const item = MENU_ITEMS[selectedIndex]
       if (!item) return
 
       if (item.isChroma) {
@@ -262,7 +268,7 @@ export function HomeScreen({ selectedIndex, onSelectedChange, onNavigate }: Home
 
     if (key.name === 'space') {
       // Space → toggle ChromaDB only when the ChromaDB item is selected
-      const item = MENU_ITEMS[selected]
+      const item = MENU_ITEMS[selectedIndex]
       if (item?.isChroma) {
         chromaActionRef.current = toggleChroma()
       }
@@ -277,7 +283,7 @@ export function HomeScreen({ selectedIndex, onSelectedChange, onNavigate }: Home
 
   return (
     <Menu
-      selected={selected}
+      selected={selectedIndex}
       chromaStatus={chromaStatus}
       chromaLog={chromaLog}
     />

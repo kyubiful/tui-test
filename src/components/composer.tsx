@@ -1,10 +1,11 @@
 import type { TextareaRenderable } from '@opentui/core'
+import type { RefObject } from 'react'
 import { useEffect } from 'react'
-import { theme } from '../theme'
-import { LeftAccent } from './left-accent'
+import { LeftAccent } from '@/components/left-accent'
+import { theme } from '@/theme'
 
 interface ComposerProps {
-  textareaRef: React.RefObject<TextareaRenderable | null>
+  textareaRef: RefObject<TextareaRenderable | null>
   isThinking: boolean
 }
 

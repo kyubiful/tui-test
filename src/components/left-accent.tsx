@@ -1,4 +1,8 @@
-import { theme } from '../theme'
+import { theme } from '@/theme'
+
+interface LeftAccentProps {
+  color?: string
+}
 
 /**
  * LeftAccent
@@ -10,6 +14,6 @@ import { theme } from '../theme'
  * estire al 100% del alto del contenedor padre sin importar cuántas
  * líneas tenga el contenido.
  */
-export function LeftAccent({ color = theme.mauve }: { color?: string }) {
+export function LeftAccent({ color = theme.mauve }: LeftAccentProps) {
   return <box width={1} alignSelf="stretch" backgroundColor={color} />
 }

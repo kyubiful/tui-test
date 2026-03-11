@@ -1,9 +1,9 @@
 import { useKeyboard } from '@opentui/react'
 import { useEffect, useRef, useState } from 'react'
-import { StatusBar } from '../components/status-bar'
-import type { IngestStep } from '../rag/ingest'
-import { runIngest } from '../rag/ingest'
-import { theme } from '../theme'
+import { StatusBar } from '@/components/status-bar'
+import type { IngestStep } from '@/rag/ingest'
+import { runIngest } from '@/rag/ingest'
+import { theme } from '@/theme'
 
 // Mapeamos IngestStep → índice de paso en la lista visual
 const STEP_ORDER: IngestStep[] = [
@@ -24,7 +24,12 @@ const STEP_LABELS: Record<IngestStep, string> = {
 
 const DOTS_FRAMES = ['   ', '.  ', '.. ', '...'] as const
 
-function StepIcon({ done, active }: { done: boolean; active: boolean }) {
+interface StepIconProps {
+  done: boolean
+  active: boolean
+}
+
+function StepIcon({ done, active }: StepIconProps) {
   if (done) return <text fg={theme.green}>✓</text>
   if (active) return <text fg={theme.yellow}>›</text>
   return <text fg={theme.overlay0}>·</text>
@@ -67,14 +72,11 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
     const controller = new AbortController()
     abortRef.current = controller
 
-    runIngest(
-      (step) => {
-        if (cancelled) return
-        setCurrentStep(step)
-        setDots('   ')
-      },
-      controller.signal
-    )
+    runIngest((step) => {
+      if (cancelled) return
+      setCurrentStep(step)
+      setDots('   ')
+    }, controller.signal)
       .then(() => {
         if (!cancelled) {
           // Pequeña pausa para que el usuario vea el paso "done"

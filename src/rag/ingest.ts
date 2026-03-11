@@ -31,6 +31,12 @@ type FileContent = {
   numpages?: number
 }
 
+/** A text chunk paired with its metadata, produced during the split step */
+type ChunkWithMeta = {
+  text: string
+  metadata: ChunkMetadata
+}
+
 /**
  * Read a file's text content.
  * PDFs are extracted via pdf-parse-new (drop-in replacement for pdf-parse).
@@ -112,11 +118,6 @@ export async function runIngest(
     // ── Step 2: Split into chunks ─────────────────────────────────────────────
     signal?.throwIfAborted()
     onStep(INGEST_STEPS.SPLITTING)
-
-    type ChunkWithMeta = {
-      text: string
-      metadata: ChunkMetadata
-    }
 
     const now = new Date().toISOString()
     const allChunks: ChunkWithMeta[] = []

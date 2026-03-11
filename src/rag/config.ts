@@ -1,4 +1,4 @@
-import { getEnvConfig } from '../core/config'
+import { getEnvConfig } from '@/core/config'
 
 // RAG_CONFIG — nested const built from validated environment variables.
 // Shape MUST match docker.ts:12 which accesses RAG_CONFIG.chroma.url

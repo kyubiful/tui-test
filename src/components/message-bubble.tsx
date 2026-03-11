@@ -1,13 +1,13 @@
-import { theme } from '../theme'
-import type { SourceRef } from '../rag/query'
-import { LeftAccent } from './left-accent'
+import { LeftAccent } from '@/components/left-accent'
+import type { SourceRef } from '@/rag/query'
+import { theme } from '@/theme'
 
 const MESSAGE_ROLE = {
   USER: 'user',
   ASSISTANT: 'assistant'
 } as const
 
-type MessageRole = (typeof MESSAGE_ROLE)[keyof typeof MESSAGE_ROLE]
+export type MessageRole = (typeof MESSAGE_ROLE)[keyof typeof MESSAGE_ROLE]
 
 interface MessageBubbleProps {
   role: MessageRole
@@ -56,7 +56,7 @@ export function MessageBubble({ role, content, sources }: MessageBubbleProps) {
   return (
     <box flexDirection="column" paddingLeft={1} paddingRight={1} paddingTop={1}>
       <text fg={theme.subtext1}>{content}</text>
-      {sources != null && sources.length > 0 && (
+      {sources != null && sources.length > 0 ? (
         <box flexDirection="column" marginTop={1}>
           <text fg={theme.overlay1}>📄 Fuentes:</text>
           {sources.map((ref) => (
@@ -66,7 +66,7 @@ export function MessageBubble({ role, content, sources }: MessageBubbleProps) {
             </text>
           ))}
         </box>
-      )}
+      ) : null}
     </box>
   )
 }
