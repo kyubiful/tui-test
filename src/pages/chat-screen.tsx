@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { Composer } from '../components/composer'
 import { MessageBubble } from '../components/message-bubble'
 import { StatusBar } from '../components/status-bar'
+import { ThinkingIndicator } from '../components/thinking-indicator'
 import { askStream, type SourceRef } from '../rag/query'
 import { theme } from '../theme'
 
@@ -70,9 +71,11 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
   const renderer = useRenderer()
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
   const [isThinking, setIsThinking] = useState(false)
+  const [isWaitingFirstToken, setIsWaitingFirstToken] = useState(false)
   const [copiedFeedback, setCopiedFeedback] = useState(false)
 
   const textareaRef = useRef<TextareaRenderable | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   const submit = () => {
     if (isThinking) return
@@ -101,23 +104,29 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
       { id: nextMsgId(), role: 'user', content: value }
     ])
     setIsThinking(true)
+    setIsWaitingFirstToken(true)
 
-    // Añadir mensaje assistant vacío — se irá llenando token a token
-    setMessages((prev) => [
-      ...prev,
-      { id: nextMsgId(), role: 'assistant', content: '' }
-    ])
+    const controller = new AbortController()
+    abortRef.current = controller
 
-    askStream(value, (textPart) => {
-      setMessages((prev) => {
-        const next = [...prev]
-        const last = next[next.length - 1]
-        if (last?.role === 'assistant') {
+    // No añadimos el mensaje assistant vacío hasta que llegue el primer token
+    askStream(
+      value,
+      (textPart) => {
+        setIsWaitingFirstToken(false)
+        setMessages((prev) => {
+          const next = [...prev]
+          const last = next[next.length - 1]
+          // Si aún no hay mensaje assistant (primer token), crearlo
+          if (last?.role !== 'assistant') {
+            return [...next, { id: nextMsgId(), role: 'assistant' as const, content: textPart }]
+          }
           next[next.length - 1] = { ...last, content: last.content + textPart }
-        }
-        return next
-      })
-    })
+          return next
+        })
+      },
+      controller.signal
+    )
       .then(({ sources }) => {
         if (sources.length > 0) {
           setMessages((prev) => {
@@ -131,24 +140,28 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
         }
       })
       .catch((err: unknown) => {
+        setIsWaitingFirstToken(false)
         const msg = err instanceof Error ? err.message : 'Error desconocido'
         setMessages((prev) => {
           const next = [...prev]
           const last = next[next.length - 1]
-          // Si el mensaje assistant ya tiene contenido parcial, añadir el error al final
-          // Si está vacío (falló antes de emitir tokens), reemplazarlo
+          const errorContent = `⚠️  Error al consultar el RAG: ${msg}\n\nVerifica que Ollama y ChromaDB estén corriendo.`
+          // Si ya existe un mensaje assistant con contenido parcial, añadir el error
           if (last?.role === 'assistant') {
             next[next.length - 1] = {
               ...last,
               content: last.content
                 ? `${last.content}\n\n⚠️ Error: ${msg}`
-                : `⚠️  Error al consultar el RAG: ${msg}\n\nVerifica que Ollama y ChromaDB estén corriendo.`
+                : errorContent
             }
+            return next
           }
-          return next
+          // Si nunca llegó un token, crear el mensaje de error
+          return [...next, { id: nextMsgId(), role: 'assistant' as const, content: errorContent }]
         })
       })
       .finally(() => {
+        abortRef.current = null
         setIsThinking(false)
         textareaRef.current?.focus?.()
       })
@@ -169,7 +182,9 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
       return
     }
 
-    if (!isThinking && key.name === 'escape') {
+    if (key.name === 'escape') {
+      // Si hay un stream activo, abortarlo antes de salir
+      abortRef.current?.abort()
       onExit()
       return
     }
@@ -193,16 +208,8 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
             />
           ))}
 
-          {isThinking && (
-            <box
-              flexDirection="column"
-              paddingLeft={1}
-              paddingRight={1}
-              paddingTop={1}
-            >
-              <text fg={theme.overlay1}>Consultando documentación...</text>
-            </box>
-          )}
+          {/* Loader — visible entre el envío del usuario y el primer token */}
+          {isWaitingFirstToken ? <ThinkingIndicator /> : null}
         </box>
       </scrollbox>
 
