@@ -95,8 +95,15 @@ function applyOverlapAndIndex(
     if (overlap > 0 && i > 0) {
       const prev = rawChunks[i - 1]
       if (prev && prev.length > overlap) {
-        const overlapText = prev.slice(-overlap)
-        text = `${overlapText} ${text}`
+        text = `${prev.slice(-overlap)} ${text}`
+      }
+    }
+
+    // Append overlap from next chunk
+    if (overlap > 0 && i < rawChunks.length - 1) {
+      const next = rawChunks[i + 1]
+      if (next && next.length > overlap) {
+        text = `${text} ${next.slice(0, overlap)}`
       }
     }
 
