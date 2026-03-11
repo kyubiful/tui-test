@@ -1,18 +1,22 @@
-// RAG_CONFIG — nested const as const (readonly inferred)
+import { getEnvConfig } from '../core/config'
+
+// RAG_CONFIG — nested const built from validated environment variables.
 // Shape MUST match docker.ts:12 which accesses RAG_CONFIG.chroma.url
+const env = getEnvConfig()
+
 export const RAG_CONFIG = {
   ollama: {
-    baseUrl: process.env.DIVER_OLLAMA_URL ?? 'http://localhost:11434',
-    llmModel: process.env.DIVER_LLM_MODEL ?? 'qwen3-vl:8b',
-    embeddingModel: process.env.DIVER_EMBEDDING_MODEL ?? 'qwen3-embedding:8b'
+    baseUrl: env.ollamaUrl,
+    llmModel: env.llmModel,
+    embeddingModel: env.embeddingModel
   },
   chroma: {
-    url: process.env.DIVER_CHROMA_URL ?? 'http://localhost:8000',
-    collection: process.env.DIVER_CHROMA_COLLECTION ?? 'docs'
+    url: env.chromaUrl,
+    collection: env.chromaCollection
   },
   ingest: {
     docs: {
-      dir: process.env.DIVER_DOCS_DIR ?? './docs',
+      dir: env.docsDir,
       extensions: ['pdf', 'txt', 'md']
     },
     chunkSize: 500,
@@ -22,4 +26,3 @@ export const RAG_CONFIG = {
     maxDistance: 1.2
   }
 } as const
-
