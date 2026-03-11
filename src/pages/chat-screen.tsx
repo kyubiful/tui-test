@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { Composer } from '../components/composer'
 import { MessageBubble } from '../components/message-bubble'
 import { StatusBar } from '../components/status-bar'
-import { askStream } from '../rag/query'
+import { askStream, type SourceRef } from '../rag/query'
 import { theme } from '../theme'
 
 type MessageRole = 'user' | 'assistant'
@@ -108,12 +108,12 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
       { id: nextMsgId(), role: 'assistant', content: '' }
     ])
 
-    askStream(value, (token) => {
+    askStream(value, (textPart) => {
       setMessages((prev) => {
         const next = [...prev]
         const last = next[next.length - 1]
         if (last?.role === 'assistant') {
-          next[next.length - 1] = { ...last, content: last.content + token }
+          next[next.length - 1] = { ...last, content: last.content + textPart }
         }
         return next
       })

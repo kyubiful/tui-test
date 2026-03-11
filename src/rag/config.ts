@@ -23,11 +23,3 @@ export const RAG_CONFIG = {
   }
 } as const
 
-// SourceRef declared as ambient global so chat-screen.tsx can use it without import
-declare global {
-  type SourceRef = {
-    source: string
-    lineStart?: number
-    page?: number
-  }
-}

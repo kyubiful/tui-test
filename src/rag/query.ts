@@ -2,8 +2,15 @@ import { streamText } from 'ai'
 import { chatModel } from './provider'
 import { queryChunks, type RetrievedChunk } from './vectorstore'
 
-/** Callback invoked for each streamed text token */
-export type OnToken = (token: string) => void
+/** Reference to a source document chunk used in a RAG response */
+export type SourceRef = {
+  source: string
+  lineStart?: number
+  page?: number
+}
+
+/** Callback invoked for each streamed text part from the LLM */
+export type OnTextPart = (textPart: string) => void
 
 const SYSTEM_PROMPT =
   'You are a helpful assistant that answers questions based ONLY on the provided context documents.\n\n' +
@@ -162,7 +169,7 @@ function findPartialTagStart(text: string, tag: string): number {
  */
 export async function askStream(
   question: string,
-  onToken: OnToken
+  onTextPart: OnTextPart
 ): Promise<{ sources: SourceRef[] }> {
   // ── Step 1: Retrieve relevant chunks ──────────────────────────────────────
   const chunks = await queryChunks(question)
@@ -188,13 +195,13 @@ export async function askStream(
   for await (const textPart of result.textStream) {
     const filtered = processToken(filter, textPart)
     if (filtered) {
-      onToken(filtered)
+      onTextPart(filtered)
     }
   }
 
   // Flush any remaining buffered text (non-think content)
   if (filter.buffer && !filter.inThinkBlock) {
-    onToken(filter.buffer)
+    onTextPart(filter.buffer)
     filter.buffer = ''
   }
 
