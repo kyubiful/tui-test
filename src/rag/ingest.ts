@@ -1,41 +1,15 @@
-import { TextLoader } from '@langchain/classic/document_loaders/fs/text'
-import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf'
-import { Chroma } from '@langchain/community/vectorstores/chroma'
-import type { Document } from '@langchain/core/documents'
-import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters'
+import { readFile as fsReadFile } from 'node:fs/promises'
+import { basename, extname } from 'node:path'
 import { Glob } from 'bun'
+import { splitRecursive } from './chunker'
 import { RAG_CONFIG } from './config'
-import { getEmbeddings } from './embeddings'
-import { resetVectorStore } from './vectorstore'
-
-/**
- * Deletes ALL collections in ChromaDB before re-ingesting.
- * This guarantees no dimension mismatch from stale collections
- * created with a different embedding model.
- */
-async function deleteAllCollections(chromaUrl: string): Promise<void> {
-  const base = `${chromaUrl}/api/v2/tenants/default_tenant/databases/default_database`
-
-  const listRes = await fetch(`${base}/collections`)
-  if (!listRes.ok) {
-    throw new Error(
-      `Failed to list ChromaDB collections: ${listRes.status} ${listRes.statusText}`
-    )
-  }
-
-  const collections = (await listRes.json()) as { id: string; name: string }[]
-
-  for (const col of collections) {
-    const delRes = await fetch(`${base}/collections/${col.id}`, {
-      method: 'DELETE'
-    })
-    if (!delRes.ok && delRes.status !== 404) {
-      throw new Error(
-        `Failed to delete ChromaDB collection "${col.name}" (${col.id}): ${delRes.status} ${delRes.statusText}`
-      )
-    }
-  }
-}
+import { embedTexts } from './embeddings'
+import {
+  addChunks,
+  type ChunkMetadata,
+  deleteAllCollections,
+  resetVectorStore
+} from './vectorstore'
 
 export const INGEST_STEPS = {
   READING: 'reading',
@@ -47,61 +21,154 @@ export const INGEST_STEPS = {
 
 export type IngestStep = (typeof INGEST_STEPS)[keyof typeof INGEST_STEPS]
 
+/** Raw content read from a single file */
+type FileContent = {
+  /** Absolute path to the file */
+  path: string
+  /** Extracted plain text */
+  text: string
+  /** Number of pages (PDF only) */
+  numpages?: number
+}
+
+/**
+ * Read a file's text content.
+ * PDFs are extracted via pdf-parse-new (drop-in replacement for pdf-parse).
+ * .txt and .md files are read as UTF-8 strings directly via Node.js fs.
+ */
+async function readFile(filePath: string): Promise<FileContent> {
+  const ext = extname(filePath).toLowerCase()
+
+  if (ext === '.pdf') {
+    const pdfParse = (await import('pdf-parse-new')).default
+    const buffer = await fsReadFile(filePath)
+    const data = await pdfParse(buffer)
+    return {
+      path: filePath,
+      text: data.text as string,
+      numpages: data.numpages as number
+    }
+  }
+
+  // .txt and .md — read as UTF-8 via Node.js fs
+  const buffer = await fsReadFile(filePath)
+  return { path: filePath, text: buffer.toString('utf-8') }
+}
+
+/**
+ * Normalize text: collapse multiple spaces/tabs, normalize Windows line endings.
+ * Preserves paragraph breaks (double newlines).
+ */
+function normalizeText(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n') // normalize CRLF → LF
+    .replace(/\r/g, '\n') // normalize CR → LF
+    .replace(/[ \t]+/g, ' ') // collapse multiple spaces/tabs to one
+    .trim()
+}
+
+/**
+ * Generate a deterministic chunk ID from source filename and chunk index.
+ * Format: "filename-chunkIndex" (e.g., "manual.pdf-3")
+ */
+function chunkId(source: string, index: number): string {
+  return `${source}-${index}`
+}
+
+/**
+ * Main ingestion pipeline.
+ *
+ * Discovers files in RAG_CONFIG.ingest.docs.dir, reads their content,
+ * splits into chunks, generates embeddings via Vercel AI SDK, and stores
+ * everything in ChromaDB. Calls onStep at each pipeline stage so the
+ * ingest-screen.tsx can show real-time progress.
+ *
+ * Contract (unchanged from original): runIngest(onStep) → Promise<void>
+ * onStep values: 'reading' | 'splitting' | 'embedding' | 'saving' | 'done'
+ */
 export async function runIngest(
   onStep: (step: IngestStep) => void
 ): Promise<void> {
-  // Step 1: Discover files
-  onStep(INGEST_STEPS.READING)
+  try {
+    // ── Step 1: Discover and read files ──────────────────────────────────────
+    onStep(INGEST_STEPS.READING)
 
-  const glob = new Glob('**/*.{pdf,txt,md}')
-  const filePaths: string[] = []
-  for await (const file of glob.scan({
-    cwd: RAG_CONFIG.ingest.docsDir,
-    absolute: true
-  })) {
-    filePaths.push(file)
-  }
-
-  // Load each file with the appropriate loader
-  const docs: Document[] = []
-  for (const filePath of filePaths) {
-    let loaded: Document[]
-    if (filePath.endsWith('.pdf')) {
-      const loader = new PDFLoader(filePath)
-      loaded = await loader.load()
-    } else {
-      // .txt and .md
-      const loader = new TextLoader(filePath)
-      loaded = await loader.load()
+    const glob = new Glob('**/*.{pdf,txt,md}')
+    const filePaths: string[] = []
+    for await (const file of glob.scan({
+      cwd: RAG_CONFIG.ingest.docs.dir,
+      absolute: true
+    })) {
+      filePaths.push(file)
     }
-    docs.push(...loaded)
+
+    const files: FileContent[] = []
+    for (const fp of filePaths) {
+      files.push(await readFile(fp))
+    }
+
+    // ── Step 2: Split into chunks ─────────────────────────────────────────────
+    onStep(INGEST_STEPS.SPLITTING)
+
+    type ChunkWithMeta = {
+      text: string
+      metadata: ChunkMetadata
+    }
+
+    const now = new Date().toISOString()
+    const allChunks: ChunkWithMeta[] = []
+
+    for (const file of files) {
+      const normalized = normalizeText(file.text)
+      if (!normalized) continue
+
+      const source = basename(file.path)
+      const chunks = splitRecursive(normalized, {
+        chunkSize: RAG_CONFIG.ingest.chunkSize,
+        chunkOverlap: RAG_CONFIG.ingest.chunkOverlap
+      })
+
+      for (const chunk of chunks) {
+        const metadata: ChunkMetadata = {
+          source,
+          chunkIndex: chunk.index,
+          lineStart: chunk.lineStart,
+          createdAt: now
+        }
+        // Only add page for PDFs; pdf-parse doesn't give per-chunk pages
+        if (file.numpages !== undefined) {
+          metadata.page = 1
+        }
+
+        allChunks.push({ text: chunk.text, metadata })
+      }
+    }
+
+    // ── Step 3: Generate embeddings ──────────────────────────────────────────
+    onStep(INGEST_STEPS.EMBEDDING)
+
+    const texts = allChunks.map((c) => c.text)
+    const embeddings = await embedTexts(texts)
+
+    // ── Step 4: Delete old collection and save new chunks ────────────────────
+    onStep(INGEST_STEPS.SAVING)
+
+    await deleteAllCollections()
+
+    await addChunks({
+      ids: allChunks.map((c, i) => chunkId(c.metadata.source, i)),
+      documents: texts,
+      embeddings,
+      metadatas: allChunks.map((c) => c.metadata)
+    })
+
+    // Reset singleton so next query uses the fresh collection
+    resetVectorStore()
+
+    // ── Step 5: Done ─────────────────────────────────────────────────────────
+    onStep(INGEST_STEPS.DONE)
+  } catch (err) {
+    // Re-throw — ingest-screen.tsx catches and displays the error message
+    throw err instanceof Error ? err : new Error(String(err))
   }
-
-  // Step 2: Split into chunks
-  onStep(INGEST_STEPS.SPLITTING)
-
-  const splitter = new RecursiveCharacterTextSplitter({
-    chunkSize: RAG_CONFIG.ingest.chunkSize,
-    chunkOverlap: RAG_CONFIG.ingest.chunkOverlap
-  })
-  const chunks = await splitter.splitDocuments(docs)
-
-  // Step 3: Signal embedding is about to happen
-  onStep(INGEST_STEPS.EMBEDDING)
-
-  // Step 4: Save to ChromaDB — delete collection first to avoid dimension mismatch
-  onStep(INGEST_STEPS.SAVING)
-
-  await deleteAllCollections(RAG_CONFIG.chroma.url)
-
-  await Chroma.fromDocuments(chunks, getEmbeddings(), {
-    collectionName: RAG_CONFIG.chroma.collection,
-    url: RAG_CONFIG.chroma.url
-  })
-
-  // Reset the vectorstore singleton so next query uses the fresh collection
-  resetVectorStore()
-
-  // Step 5: Done
-  onStep(INGEST_STEPS.DONE)
 }

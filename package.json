@@ -19,13 +19,13 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@langchain/community": "^1.1.22",
-    "@langchain/ollama": "^1.2.6",
-    "@langchain/textsplitters": "^1.0.1",
+    "@ai-sdk/openai": "^3.0.41",
     "@opentui/core": "^0.1.86",
     "@opentui/react": "^0.1.86",
+    "ai": "^6.0.116",
     "chromadb": "^3.3.2",
-    "langchain": "^1.2.30",
+    "ollama-ai-provider-v2": "^3.4.0",
+    "pdf-parse-new": "^2.0.0",
     "react": "^19.2.4"
   }
 }

@@ -1,14 +1,30 @@
-import { OllamaEmbeddings } from '@langchain/ollama'
-import { RAG_CONFIG } from './config'
+import { embed, embedMany } from 'ai'
+import { embeddingModel } from './provider'
 
-let _embeddings: OllamaEmbeddings | null = null
+/**
+ * Generate an embedding for a single text string.
+ * Used for query-time embedding.
+ * Returns a single number[] vector.
+ */
+export async function embedText(text: string): Promise<number[]> {
+  const { embedding } = await embed({
+    model: embeddingModel,
+    value: text
+  })
+  return embedding
+}
 
-export function getEmbeddings(): OllamaEmbeddings {
-  if (_embeddings === null) {
-    _embeddings = new OllamaEmbeddings({
-      model: RAG_CONFIG.ollama.embeddingModel,
-      baseUrl: RAG_CONFIG.ollama.baseUrl
-    })
-  }
-  return _embeddings
+/**
+ * Generate embeddings for multiple text chunks in a single batch call.
+ * Used during ingestion.
+ * Returns number[][] — one vector per input text, in the same order.
+ * Returns [] immediately for empty input (no API call made).
+ */
+export async function embedTexts(texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) return []
+  const { embeddings } = await embedMany({
+    model: embeddingModel,
+    values: texts
+  })
+  return embeddings
 }

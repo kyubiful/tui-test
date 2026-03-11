@@ -11,10 +11,15 @@ export const RAG_CONFIG = {
     collection: process.env.DIVER_CHROMA_COLLECTION ?? 'docs'
   },
   ingest: {
-    docsDir: process.env.DIVER_DOCS_DIR ?? './docs',
-    chunkSize: 1000,
-    chunkOverlap: 200,
-    topK: 6
+    docs: {
+      dir: process.env.DIVER_DOCS_DIR ?? './docs',
+      extensions: ['pdf', 'txt', 'md']
+    },
+    chunkSize: 500,
+    chunkOverlap: 100,
+    topK: 4,
+    /** Max cosine distance allowed (0 = identical, 2 = opposite). Lower = stricter. */
+    maxDistance: 1.2
   }
 } as const
 
