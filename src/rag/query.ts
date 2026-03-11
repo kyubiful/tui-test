@@ -169,7 +169,8 @@ function findPartialTagStart(text: string, tag: string): number {
  */
 export async function askStream(
   question: string,
-  onTextPart: OnTextPart
+  onTextPart: OnTextPart,
+  signal?: AbortSignal
 ): Promise<{ sources: SourceRef[] }> {
   // ── Step 1: Retrieve relevant chunks ──────────────────────────────────────
   const chunks = await queryChunks(question)
@@ -186,13 +187,15 @@ export async function askStream(
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: userContent }
-    ]
+    ],
+    abortSignal: signal
   })
 
   // ── Step 4: Consume the text stream, filtering think blocks ───────────────
   const filter = createThinkFilter()
 
   for await (const textPart of result.textStream) {
+    if (signal?.aborted) break
     const filtered = processToken(filter, textPart)
     if (filtered) {
       onTextPart(filtered)
