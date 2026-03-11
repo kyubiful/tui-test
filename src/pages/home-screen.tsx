@@ -1,6 +1,7 @@
 import { useKeyboard } from '@opentui/react'
 import { useEffect, useRef, useState } from 'react'
 import { StatusBar } from '../components/status-bar'
+import type { Screen } from '../router'
 import {
   type ChromaStatus,
   checkChromaStatus,
@@ -8,29 +9,23 @@ import {
   stopDockerCompose
 } from '../services/docker'
 import { theme } from '../theme'
-import { ChatScreen } from './chat-screen'
-import { DockerLogsScreen } from './docker-logs-screen'
-import { IngestScreen } from './ingest-screen'
 
-const SCREEN = {
-  MENU: 'menu',
-  INGEST: 'ingest',
-  CHAT: 'chat',
-  DOCKER_LOGS: 'docker-logs'
-} as const
-
-type Screen = (typeof SCREEN)[keyof typeof SCREEN]
+const NAVIGATE_SCREEN = {
+  INGEST: 'ingest' as const,
+  CHAT: 'chat' as const,
+  DOCKER_LOGS: 'docker-logs' as const
+}
 
 const MENU_ITEMS = [
   {
     label: 'Ingest documents',
-    screen: SCREEN.INGEST,
+    screen: NAVIGATE_SCREEN.INGEST,
     isChroma: false,
     description: 'Procesa y vectoriza los documentos de ./docs en ChromaDB'
   },
   {
     label: 'Open Chat',
-    screen: SCREEN.CHAT,
+    screen: NAVIGATE_SCREEN.CHAT,
     isChroma: false,
     description:
       'Chatea con el LLM usando los documentos ingestados como contexto'
@@ -149,8 +144,11 @@ function Menu({ selected, chromaStatus, chromaLog }: MenuProps) {
   )
 }
 
-export function HomeScreen() {
-  const [screen, setScreen] = useState<Screen>(SCREEN.MENU)
+interface HomeScreenProps {
+  onNavigate: (screen: Screen) => void
+}
+
+export function HomeScreen({ onNavigate }: HomeScreenProps) {
   const [selected, setSelected] = useState(0)
   const [chromaStatus, setChromaStatus] = useState<ChromaStatus>('stopped')
   const [chromaLog, setChromaLog] = useState('')
@@ -193,11 +191,6 @@ export function HomeScreen() {
     }
   }, [])
 
-  const goToMenu = () => {
-    setScreen(SCREEN.MENU)
-    setSelected(0)
-  }
-
   async function toggleChroma() {
     // Ignore while already in a transition
     if (chromaStatus === 'starting' || chromaActionRef.current) return
@@ -234,8 +227,6 @@ export function HomeScreen() {
   }
 
   useKeyboard((key) => {
-    if (screen !== SCREEN.MENU) return
-
     if (
       key.name === 'up' ||
       key.name === 'left' ||
@@ -260,10 +251,9 @@ export function HomeScreen() {
       if (!item) return
 
       if (item.isChroma) {
-        // Enter → go to logs screen
-        setScreen(SCREEN.DOCKER_LOGS)
+        onNavigate(NAVIGATE_SCREEN.DOCKER_LOGS)
       } else if (item.screen !== null) {
-        setScreen(item.screen)
+        onNavigate(item.screen)
       }
     }
 
@@ -281,11 +271,6 @@ export function HomeScreen() {
         .finally(() => process.exit(0))
     }
   })
-
-  if (screen === SCREEN.INGEST) return <IngestScreen onDone={goToMenu} />
-  if (screen === SCREEN.CHAT) return <ChatScreen onExit={goToMenu} />
-  if (screen === SCREEN.DOCKER_LOGS)
-    return <DockerLogsScreen onExit={goToMenu} />
 
   return (
     <Menu
