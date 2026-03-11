@@ -1,5 +1,5 @@
 import type { TextareaRenderable } from '@opentui/core'
-import { useKeyboard, useRenderer } from '@opentui/react'
+import { useKeyboard } from '@opentui/react'
 import { useRef, useState } from 'react'
 import { Composer } from '../components/composer'
 import { MessageBubble } from '../components/message-bubble'
@@ -68,11 +68,9 @@ function clearTextarea(textarea: TextareaRenderable) {
 }
 
 export function ChatScreen({ onExit }: { onExit: () => void }) {
-  const renderer = useRenderer()
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES)
   const [isThinking, setIsThinking] = useState(false)
   const [isWaitingFirstToken, setIsWaitingFirstToken] = useState(false)
-  const [copiedFeedback, setCopiedFeedback] = useState(false)
 
   const textareaRef = useRef<TextareaRenderable | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -169,17 +167,7 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
 
   useKeyboard((key) => {
     if (key.ctrl && key.name === 'c') {
-      if (renderer.hasSelection) {
-        const text = renderer.getSelection()?.getSelectedText() ?? ''
-        // ClipboardTarget.Clipboard = 0 (default)
-        renderer.copyToClipboardOSC52(text)
-        renderer.clearSelection()
-        setCopiedFeedback(true)
-        setTimeout(() => setCopiedFeedback(false), 1500)
-      } else {
-        process.exit(0)
-      }
-      return
+      process.exit(0)
     }
 
     if (key.name === 'escape') {
@@ -217,13 +205,7 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
       <Composer textareaRef={textareaRef} isThinking={isThinking} />
 
       {/* Hints */}
-      <StatusBar
-        hint={
-          copiedFeedback
-            ? '✓ Copiado al portapapeles'
-            : 'Enter: enviar | Esc: volver al menú'
-        }
-      />
+      <StatusBar hint="Enter: enviar | Esc: volver al menú" />
     </box>
   )
 }
