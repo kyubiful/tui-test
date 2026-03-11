@@ -1,5 +1,5 @@
 import { theme } from '../theme'
-import { type SourceRef } from '../rag/query'
+import type { SourceRef } from '../rag/query'
 import { LeftAccent } from './left-accent'
 
 const MESSAGE_ROLE = {
