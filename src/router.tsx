@@ -15,6 +15,7 @@ export type Screen = (typeof SCREEN)[keyof typeof SCREEN]
 
 export function Router() {
   const [screen, setScreen] = useState<Screen>(SCREEN.HOME)
+  const [selectedIndex, setSelectedIndex] = useState(0)
 
   const goHome = () => setScreen(SCREEN.HOME)
 
@@ -23,5 +24,11 @@ export function Router() {
   if (screen === SCREEN.DOCKER_LOGS)
     return <DockerLogsScreen onExit={goHome} />
 
-  return <HomeScreen onNavigate={setScreen} />
+  return (
+    <HomeScreen
+      selectedIndex={selectedIndex}
+      onSelectedChange={setSelectedIndex}
+      onNavigate={setScreen}
+    />
+  )
 }

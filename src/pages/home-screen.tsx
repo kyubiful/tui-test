@@ -145,11 +145,14 @@ function Menu({ selected, chromaStatus, chromaLog }: MenuProps) {
 }
 
 interface HomeScreenProps {
+  selectedIndex: number
+  onSelectedChange: (index: number) => void
   onNavigate: (screen: Screen) => void
 }
 
-export function HomeScreen({ onNavigate }: HomeScreenProps) {
-  const [selected, setSelected] = useState(0)
+export function HomeScreen({ selectedIndex, onSelectedChange, onNavigate }: HomeScreenProps) {
+  const selected = selectedIndex
+  const setSelected = onSelectedChange
   const [chromaStatus, setChromaStatus] = useState<ChromaStatus>('stopped')
   const [chromaLog, setChromaLog] = useState('')
   const chromaActionRef = useRef<Promise<void> | null>(null)
@@ -233,7 +236,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
       key.name === 'h' ||
       key.name === 'k'
     ) {
-      setSelected((prev) => (prev === 0 ? MENU_ITEMS.length - 1 : prev - 1))
+      setSelected(selected === 0 ? MENU_ITEMS.length - 1 : selected - 1)
     }
 
     if (
@@ -243,7 +246,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
       key.name === 'j' ||
       key.name === 'l'
     ) {
-      setSelected((prev) => (prev === MENU_ITEMS.length - 1 ? 0 : prev + 1))
+      setSelected(selected === MENU_ITEMS.length - 1 ? 0 : selected + 1)
     }
 
     if (key.name === 'return' || key.name === 'enter') {
