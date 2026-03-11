@@ -15,11 +15,11 @@ export function StatusBar({ hint }: StatusBarProps) {
       paddingLeft={2}
       paddingRight={2}
       paddingTop={0}
-      paddingBottom={0}
-      backgroundColor={theme.surface0}
+      paddingBottom={1}
+      backgroundColor={theme.base}
     >
       <text fg={theme.overlay1}>
-        {hint ?? '↑↓ navegar  Enter seleccionar  q salir'}
+        {hint}
       </text>
     </box>
   )

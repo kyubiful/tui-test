@@ -145,7 +145,7 @@ function Menu({ selected, chromaStatus, chromaLog }: MenuProps) {
       </box>
 
       {/* Status bar */}
-      <StatusBar hint="↑ ↓ navegar  Enter abrir  Esp toggle ChromaDB  q salir" />
+      <StatusBar hint="↑ ↓ navegar | Enter: abrir | q: salir" />
     </box>
   )
 }

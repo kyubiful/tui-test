@@ -221,7 +221,7 @@ export function ChatScreen({ onExit }: { onExit: () => void }) {
         hint={
           copiedFeedback
             ? '✓ Copiado al portapapeles'
-            : 'Arrastra para seleccionar  Ctrl+C copiar/salir  Enter enviar  Esc volver al menú'
+            : 'Enter: enviar | Esc: volver al menú'
         }
       />
     </box>
