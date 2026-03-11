@@ -1,7 +1,8 @@
 import { useKeyboard } from '@opentui/react'
 import { useEffect, useRef, useState } from 'react'
 import { StatusBar } from '../components/status-bar'
-import { type IngestStep, runIngest } from '../rag/ingest'
+import type { IngestStep } from '../rag/ingest'
+import { runIngest } from '../rag/ingest'
 import { theme } from '../theme'
 
 // Mapeamos IngestStep → índice de paso en la lista visual
@@ -35,11 +36,14 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const onDoneRef = useRef(onDone)
   onDoneRef.current = onDone
+  const abortRef = useRef<AbortController | null>(null)
 
-  // Permitir salir con Escape cuando hay error
+  // Escape siempre disponible: aborta la ingesta si está en curso y sale
   useKeyboard((key) => {
-    if (error && (key.name === 'escape' || key.name === 'q')) {
+    if (key.name === 'escape' || key.name === 'q') {
+      abortRef.current?.abort()
       onDoneRef.current()
+      return
     }
     if (key.ctrl && key.name === 'c') {
       process.exit(0)
@@ -60,12 +64,17 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
   // Pipeline de ingesta real
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
+    abortRef.current = controller
 
-    runIngest((step) => {
-      if (cancelled) return
-      setCurrentStep(step)
-      setDots('   ')
-    })
+    runIngest(
+      (step) => {
+        if (cancelled) return
+        setCurrentStep(step)
+        setDots('   ')
+      },
+      controller.signal
+    )
       .then(() => {
         if (!cancelled) {
           // Pequeña pausa para que el usuario vea el paso "done"
@@ -74,12 +83,16 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
+          // No mostrar error si fue cancelado por el usuario
+          if (controller.signal.aborted) return
           setError(err instanceof Error ? err.message : String(err))
         }
       })
 
     return () => {
       cancelled = true
+      controller.abort()
+      abortRef.current = null
     }
   }, [])
 
@@ -152,7 +165,7 @@ export function IngestScreen({ onDone }: { onDone: () => void }) {
       </box>
 
       {/* Status bar */}
-      <StatusBar hint="Procesando... por favor espera" />
+      <StatusBar hint="Procesando... Esc para cancelar" />
     </box>
   )
 }
