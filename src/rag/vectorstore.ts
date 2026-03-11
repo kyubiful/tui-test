@@ -112,10 +112,12 @@ export async function queryChunks(question: string): Promise<RetrievedChunk[]> {
  * the TS client's listCollections() return shape is unreliable across versions.
  * Called before re-ingesting to avoid dimension mismatch.
  */
-export async function deleteAllCollections(): Promise<void> {
+export async function deleteAllCollections(
+  signal?: AbortSignal
+): Promise<void> {
   const base = `${RAG_CONFIG.chroma.url}/api/v2/tenants/default_tenant/databases/default_database`
 
-  const listRes = await fetch(`${base}/collections`)
+  const listRes = await fetch(`${base}/collections`, { signal })
   if (!listRes.ok) {
     throw new Error(
       `Failed to list ChromaDB collections: ${listRes.status} ${listRes.statusText}`
@@ -125,8 +127,10 @@ export async function deleteAllCollections(): Promise<void> {
   const collections = (await listRes.json()) as { id: string; name: string }[]
 
   for (const col of collections) {
+    signal?.throwIfAborted()
     const delRes = await fetch(`${base}/collections/${col.name}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      signal
     })
     if (!delRes.ok && delRes.status !== 404) {
       throw new Error(

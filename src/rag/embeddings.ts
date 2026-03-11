@@ -20,11 +20,15 @@ export async function embedText(text: string): Promise<number[]> {
  * Returns number[][] — one vector per input text, in the same order.
  * Returns [] immediately for empty input (no API call made).
  */
-export async function embedTexts(texts: string[]): Promise<number[][]> {
+export async function embedTexts(
+  texts: string[],
+  signal?: AbortSignal
+): Promise<number[][]> {
   if (texts.length === 0) return []
   const { embeddings } = await embedMany({
     model: embeddingModel,
-    values: texts
+    values: texts,
+    abortSignal: signal
   })
   return embeddings
 }
