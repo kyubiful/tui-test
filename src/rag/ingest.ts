@@ -87,7 +87,8 @@ function chunkId(source: string, index: number): string {
  * onStep values: 'reading' | 'splitting' | 'embedding' | 'saving' | 'done'
  */
 export async function runIngest(
-  onStep: (step: IngestStep) => void
+  onStep: (step: IngestStep) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   try {
     // ── Step 1: Discover and read files ──────────────────────────────────────
@@ -104,10 +105,12 @@ export async function runIngest(
 
     const files: FileContent[] = []
     for (const fp of filePaths) {
+      signal?.throwIfAborted()
       files.push(await readFile(fp))
     }
 
     // ── Step 2: Split into chunks ─────────────────────────────────────────────
+    signal?.throwIfAborted()
     onStep(INGEST_STEPS.SPLITTING)
 
     type ChunkWithMeta = {
@@ -145,15 +148,17 @@ export async function runIngest(
     }
 
     // ── Step 3: Generate embeddings ──────────────────────────────────────────
+    signal?.throwIfAborted()
     onStep(INGEST_STEPS.EMBEDDING)
 
     const texts = allChunks.map((c) => c.text)
-    const embeddings = await embedTexts(texts)
+    const embeddings = await embedTexts(texts, signal)
 
     // ── Step 4: Delete old collection and save new chunks ────────────────────
+    signal?.throwIfAborted()
     onStep(INGEST_STEPS.SAVING)
 
-    await deleteAllCollections()
+    await deleteAllCollections(signal)
 
     await addChunks({
       ids: allChunks.map((c, i) => chunkId(c.metadata.source, i)),
@@ -166,6 +171,7 @@ export async function runIngest(
     resetVectorStore()
 
     // ── Step 5: Done ─────────────────────────────────────────────────────────
+    signal?.throwIfAborted()
     onStep(INGEST_STEPS.DONE)
   } catch (err) {
     // Re-throw — ingest-screen.tsx catches and displays the error message
